@@ -1,0 +1,65 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Space Pi Connect · Demo",
+        "description": "Use the device LAN address and the panel key from Space-Pi-Access.txt. Commands are for simulated chambers only.",
+        "data": {
+          "host": "Device host",
+          "password": "Panel key",
+          "control": "Allow demo cycle controls"
+        }
+      }
+    },
+    "error": {
+      "invalid_host": "Enter a local IP or .local name without http://",
+      "invalid_auth": "Check your panel key",
+      "cannot_connect": "Check the device address and Space Pi Connect 0.2.x / 0.3.x firmware"
+    },
+    "abort": {
+      "already_configured": "Device already configured"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "left_running": {
+        "name": "Left running"
+      },
+      "right_running": {
+        "name": "Right running"
+      }
+    },
+    "sensor": {
+      "left_temperature": {
+        "name": "Left temperature"
+      },
+      "left_humidity": {
+        "name": "Left humidity"
+      },
+      "left_remaining": {
+        "name": "Left remaining"
+      },
+      "left_target": {
+        "name": "Left target"
+      },
+      "left_material": {
+        "name": "Left material"
+      },
+      "right_temperature": {
+        "name": "Right temperature"
+      },
+      "right_humidity": {
+        "name": "Right humidity"
+      },
+      "right_remaining": {
+        "name": "Right remaining"
+      },
+      "right_target": {
+        "name": "Right target"
+      },
+      "right_material": {
+        "name": "Right material"
+      }
+    }
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Space Pi Connect · Демо",
+        "description": "Используй адрес платы в домашней сети и ключ панели из Space-Pi-Access.txt. Команды доступны только для виртуальных камер.",
+        "data": {
+          "host": "Адрес платы",
+          "password": "Ключ панели",
+          "control": "Разрешить управление демоциклами"
+        }
+      }
+    },
+    "error": {
+      "invalid_host": "Введи локальный IP или имя .local без http://",
+      "invalid_auth": "Проверь ключ панели",
+      "cannot_connect": "Проверь адрес платы и версию Space Pi Connect 0.2.x / 0.3.x"
+    },
+    "abort": {
+      "already_configured": "Эта плата уже добавлена"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "left_running": {
+        "name": "Левая камера · сушка"
+      },
+      "right_running": {
+        "name": "Правая камера · сушка"
+      }
+    },
+    "sensor": {
+      "left_temperature": {
+        "name": "Левая камера · температура"
+      },
+      "left_humidity": {
+        "name": "Левая камера · влажность"
+      },
+      "left_remaining": {
+        "name": "Левая камера · остаток времени"
+      },
+      "left_target": {
+        "name": "Левая камера · цель"
+      },
+      "left_material": {
+        "name": "Левая камера · материал"
+      },
+      "right_temperature": {
+        "name": "Правая камера · температура"
+      },
+      "right_humidity": {
+        "name": "Правая камера · влажность"
+      },
+      "right_remaining": {
+        "name": "Правая камера · остаток времени"
+      },
+      "right_target": {
+        "name": "Правая камера · цель"
+      },
+      "right_material": {
+        "name": "Правая камера · материал"
+      }
+    }
+  }
+}

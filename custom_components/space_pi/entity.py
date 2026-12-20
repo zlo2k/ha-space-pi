@@ -1,0 +1,25 @@
+"""Common device and chamber identifiers."""
+
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
+from .api import DOMAIN, SIDES
+
+
+class ChamberEntity(CoordinatorEntity):
+    _attr_has_entity_name = True
+
+    def __init__(self, coordinator, side, metric):
+        super().__init__(coordinator)
+        self.side = side
+        self.identity = coordinator.config_entry.unique_id
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, self.identity)}, name=f"{self.identity} Demo",
+            model="Space Pi Connect · ESP32-C3", sw_version=coordinator.panel.version,
+        )
+        self._attr_unique_id = f"{self.identity}_{SIDES[side]}_{metric}"
+        self._attr_translation_key = f"{SIDES[side]}_{metric}"
+
+    @property
+    def chamber(self):
+        return self.coordinator.data[self.side]
