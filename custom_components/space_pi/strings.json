@@ -3,11 +3,17 @@
     "step": {
       "user": {
         "title": "Space Pi Connect · Demo",
-        "description": "Use the device LAN address and the panel key from Space-Pi-Access.txt. Commands are for simulated chambers only.",
+        "description": "Enter the device LAN address or spacepi.local. Protected panels ask for a key in the next step. Controls are for simulated chambers only.",
         "data": {
           "host": "Device host",
-          "password": "Panel key",
           "control": "Allow demo cycle controls"
+        }
+      },
+      "panel_key": {
+        "title": "Protected panel",
+        "description": "The device requires the panel key from Space-Pi-Access.txt. This is separate from the Wi-Fi password.",
+        "data": {
+          "password": "Panel key"
         }
       }
     },

@@ -13,13 +13,13 @@ except ImportError:
 from homeassistant.components import frontend
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, Platform
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers import config_validation as cv, service
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.loader import async_get_integration
 
-from .api import DOMAIN, Conflict, Panel, PanelError
+from .api import DOMAIN, Conflict, InvalidKey, Panel, PanelError
 
 PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -31,7 +31,7 @@ class SpacePiCoordinator(DataUpdateCoordinator):
         super().__init__(hass, logging.getLogger(__name__), name=DOMAIN,
                          config_entry=entry, update_interval=timedelta(seconds=5),
                          always_update=False)
-        self.panel = Panel(async_get_clientsession(hass), entry.data[CONF_HOST], entry.data[CONF_PASSWORD])
+        self.panel = Panel(async_get_clientsession(hass), entry.data[CONF_HOST], entry.data.get(CONF_PASSWORD, ""))
         self.control = entry.data.get("control", False)
         self.lock = asyncio.Lock()
 
@@ -39,6 +39,8 @@ class SpacePiCoordinator(DataUpdateCoordinator):
         try:
             if await self.panel.identify() != self.config_entry.unique_id:
                 raise UpdateFailed("Unexpected Space Pi device")
+        except InvalidKey as err:
+            raise ConfigEntryAuthFailed("Panel key required") from err
         except PanelError as err:
             raise UpdateFailed("Check Space Pi address and panel key") from err
 
@@ -46,6 +48,8 @@ class SpacePiCoordinator(DataUpdateCoordinator):
         async with self.lock:
             try:
                 return await self.panel.read()
+            except InvalidKey as err:
+                raise ConfigEntryAuthFailed("Panel key required") from err
             except PanelError as err:
                 raise UpdateFailed("Cannot read Space Pi demo") from err
 

@@ -72,7 +72,7 @@ class Panel:
         self.version = None
 
     async def request(self, path, body=None):
-        headers = {"X-Space-Key": self._key}
+        headers = {"X-Space-Key": self._key} if self._key else {}
         if body is not None:
             headers["X-SP-Client"] = "panel"
         try:
@@ -82,7 +82,7 @@ class Panel:
                     f"http://{self.host}/api/{path}", json=body, headers=headers,
                     allow_redirects=False,
                 ) as response:
-                    if response.status in (401, 403):
+                    if response.status == 401:
                         raise InvalidKey
                     if response.status == 409:
                         raise Conflict
