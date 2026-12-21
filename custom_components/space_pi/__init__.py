@@ -1,4 +1,4 @@
-"""Space Pi Connect: local demo chambers and explicit, revision-checked actions."""
+"""Space Pi Connect: local chamber telemetry and explicit, revision-checked actions."""
 
 import asyncio
 from datetime import timedelta
@@ -19,7 +19,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.loader import async_get_integration
 
-from .api import DOMAIN, Conflict, InvalidKey, Panel, PanelError
+from .api import DOMAIN, Conflict, InvalidKey, Panel, PanelError, device_name
 
 PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -32,7 +32,8 @@ class SpacePiCoordinator(DataUpdateCoordinator):
                          config_entry=entry, update_interval=timedelta(seconds=5),
                          always_update=False)
         self.panel = Panel(async_get_clientsession(hass), entry.data[CONF_HOST], entry.data.get(CONF_PASSWORD, ""))
-        self.control = entry.data.get("control", False)
+        self.demo_control = entry.data.get("control", False)
+        self.rx_control = entry.data.get("rx_control", False)
         self.lock = asyncio.Lock()
 
     async def _async_setup(self):
@@ -51,28 +52,42 @@ class SpacePiCoordinator(DataUpdateCoordinator):
             except InvalidKey as err:
                 raise ConfigEntryAuthFailed("Panel key required") from err
             except PanelError as err:
-                raise UpdateFailed("Cannot read Space Pi demo") from err
+                raise UpdateFailed("Cannot read Space Pi chamber data") from err
 
-    async def action(self, side, op, revision, **params):
-        if not self.control:
-            raise HomeAssistantError("Demo control is disabled")
+    def can_control(self, c):
+        if c.get("demo") is False:
+            return self.rx_control and c["rx1"]
+        return self.demo_control
+
+    async def action(self, side, op, revision, *, physical=False, **params):
+        # A legacy grant or service can never select an RX1 endpoint.
+        if not (self.rx_control if physical else self.demo_control):
+            raise HomeAssistantError("Chamber control is disabled")
         async with self.lock:
             try:
                 if await self.panel.identify() != self.config_entry.unique_id:
                     raise PanelError("Unexpected device")
                 before = await self.panel.read()
                 c = before[side]
-                if (revision is not None and revision != c["revision"]) or bool(c["remaining"]) != (op == "stop"):
+                running = c.get("running", bool(c["remaining"]))
+                if ((c.get("demo") is False) != physical or not self.can_control(c)
+                        or (revision is not None and revision != c["revision"])
+                        or running is not (op == "stop")):
                     self.async_set_updated_data(before)
                     raise Conflict
-                payload = dict(op=op, side=side, revision=c["revision"], **params)
                 try:
-                    after = await self.panel.command(payload)
+                    if physical:
+                        after = await self.panel.drying(side, c, op == "start", params)
+                    else:
+                        payload = dict(op=op, side=side, revision=c["revision"], **params)
+                        after = await self.panel.command(payload)
                 except PanelError:
                     # An ambiguous write may already have succeeded. Refresh once, never replay.
                     self.async_set_updated_data(await self.panel.read())
                     raise
                 self.async_set_updated_data(after)
+                if physical:
+                    return
                 confirmed = after[side]
                 if (confirmed["revision"] != c["revision"]+1 or
                         bool(confirmed["remaining"]) != (op == "start") or
@@ -95,11 +110,12 @@ async def async_setup(hass, config):
         ])
         hass.data[DOMAIN] = {"url": f"{CARD_PATH}?v={version}", "registered": False}
 
-    for action in ("start_demo", "stop_demo"):
+    for action in ("start_drying", "stop_drying", "start_demo", "stop_demo"):
         schema = {vol.Optional("revision"): cv.positive_int}
         if action == "start_demo":
+            schema[vol.Required("material")] = vol.In(list(range(7)))
+        if action.startswith("start_"):
             schema.update({
-                vol.Required("material"): vol.In(list(range(7))),
                 vol.Required("target"): vol.In(list(range(45,76))),
                 vol.Required("minutes"): vol.In(list(range(30,2881,30))),
             })
@@ -107,6 +123,18 @@ async def async_setup(hass, config):
             hass, DOMAIN, action, entity_domain="binary_sensor",
             schema=schema, func="async_"+action,
         )
+    return True
+
+
+async def async_migrate_entry(hass, entry):
+    """Rename only the former generated entry title. Keep all user overrides."""
+    if entry.version != 1:
+        return False
+    if entry.minor_version < 2:
+        title = entry.title
+        if entry.unique_id and title == f"{entry.unique_id} · Demo":
+            title = device_name(entry.unique_id)
+        hass.config_entries.async_update_entry(entry, title=title, minor_version=2)
     return True
 
 

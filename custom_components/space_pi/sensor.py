@@ -32,6 +32,12 @@ class ChamberSensor(ChamberEntity, SensorEntity):
             self._attr_icon = "mdi:printer-3d-nozzle-outline"
 
     @property
+    def available(self):
+        return super().available and self.native_value is not None
+
+    @property
     def native_value(self):
+        if self.metric == "material" and self.chamber.get("demo") is False:
+            return self.chamber["material_name"]
         value = self.chamber[self.metric]
         return MATERIALS[value] if self.metric == "material" else value

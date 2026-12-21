@@ -2,16 +2,16 @@
   "config": {
     "step": {
       "user": {
-        "title": "Space Pi Connect · Demo",
-        "description": "Enter the device LAN address or spacepi.local. Protected panels ask for a key in the next step. Controls are for simulated chambers only.",
+        "title": "Space Pi Connect",
+        "description": "Copy the address from Settings → Home Assistant on your ESP32 or enter spacepi.local. Monitoring is enabled by default. Allowing control lets Home Assistant start the heater.",
         "data": {
           "host": "Device host",
-          "control": "Allow demo cycle controls"
+          "control": "Allow starting and stopping drying cycles"
         }
       },
       "panel_key": {
         "title": "Protected panel",
-        "description": "The device requires the panel key from Space-Pi-Access.txt. This is separate from the Wi-Fi password.",
+        "description": "Open the [ESP32 panel](http://{host}/) and go to Settings → Home Assistant → Panel key → Copy key. Paste the key below.",
         "data": {
           "password": "Panel key"
         }
@@ -20,10 +20,15 @@
     "error": {
       "invalid_host": "Enter a local IP or .local name without http://",
       "invalid_auth": "Check your panel key",
-      "cannot_connect": "Check the device address and Space Pi Connect 0.2.x / 0.3.x firmware"
+      "cannot_connect": "Check the ESP32 address and the dryer connection. Wait for live readings in the panel.",
+      "read_only": "This version supports monitoring only. Clear the control checkbox."
     },
     "abort": {
-      "already_configured": "Device already configured"
+      "already_configured": "Device already configured",
+      "reauth_successful": "Panel key updated",
+      "reconfigure_successful": "Connection updated",
+      "wrong_device": "Another dryer was found at this address",
+      "read_only": "This version supports monitoring only. Clear the control checkbox."
     }
   },
   "entity": {

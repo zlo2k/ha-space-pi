@@ -1,7 +1,8 @@
-"""Client for the Space Pi Connect demo panel, shared by both chambers."""
+"""Client for the Space Pi Connect panel, shared by both chambers."""
 
 import asyncio
 import re
+import secrets
 from ipaddress import IPv4Address
 
 import aiohttp
@@ -9,6 +10,7 @@ import aiohttp
 DOMAIN = "space_pi"
 SIDES = ("left", "right")
 MATERIALS = ("PLA", "PETG", "ABS", "TPU", "PA", "PC", "Свой")
+PROFILES = (None, "PLA", "ABS", "PETG", "PET", "PC", "ASA", "PA", "PA-CF", "TPU")
 
 
 class PanelError(Exception):
@@ -23,6 +25,11 @@ class Conflict(PanelError):
     """A cycle changed since the action was prepared."""
 
 
+def device_name(identity):
+    """Keep the original SpacePi-XXXX identifier for pairing and registry keys."""
+    return f"Space Pi {identity.removeprefix('SpacePi-')}"
+
+
 def local_host(value):
     """Accept an mDNS hostname or a private LAN IPv4 address, never a URL."""
     host = value.strip().lower().rstrip(".")
@@ -34,14 +41,65 @@ def local_host(value):
     return str(ip)
 
 
+def _integer(value, low, high):
+    return type(value) is int and low <= value <= high
+
+
+def _telemetry(obj):
+    """Decode only verified J26 formats. Keep invalid readings separate from zero."""
+    version = obj["version"]
+    rx = bool(re.fullmatch(r"0\.[56]\.\d+-rx1", version))
+    monitor = bool(re.fullmatch(r"0\.4\.\d+-tx1", version))
+    if (obj.get("source") != "j26-tx1" or obj.get("readOnly") is not monitor
+            or not (rx or monitor) or (rx and obj.get("control") != "rx1")):
+        raise PanelError("Unsupported Space Pi firmware")
+    if (obj.get("connected") is not True or not _integer(obj.get("valid_ms"), 1, 5500)
+            or not _integer(obj.get("faults"), 0, 65535)
+            or not _integer(obj.get("now"), 0, 0xFFFFFFFF)
+            or not _integer(obj.get("board_ms"), 0, 0xFFFFFFFF)):
+        raise PanelError("Waiting for fresh chamber data")
+    result = []
+    for side, c in enumerate(obj["chambers"]):
+        if not isinstance(c, dict) or c.get("channel") != ("J14", "J15")[side]:
+            raise PanelError("Unexpected chamber order")
+        temp, rh = c.get("temp_c"), c.get("rh_pct")
+        sensor_ok = (_integer(c.get("sensor_flags"), 0, 0)
+                     and not obj["faults"] & (0x40 << side)
+                     and type(temp) in (float, int) and -40 <= temp <= 120
+                     and type(rh) in (float, int) and 0 <= rh <= 100)
+        target, minutes, seconds = c.get("target_c"), c.get("minutes"), c.get("seconds")
+        profile, auto, running = c.get("profile"), c.get("auto_rh"), c.get("running")
+        settings_ok = (_integer(target, 45, 75) and _integer(minutes, 30, 2880)
+                       and minutes % 30 == 0 and _integer(seconds, 0, 172800)
+                       and (profile is None or _integer(profile, 1, 9))
+                       and type(auto) is bool and _integer(obj.get("units"), 0, 0))
+        if not settings_ok:
+            target = minutes = profile = auto = None
+        if not settings_ok or type(running) is not bool or obj["faults"]:
+            running = None
+        result.append(dict(
+            source="j26-tx1", demo=False, rx1=rx, faults=obj["faults"],
+            temperature=temp if sensor_ok else None, humidity=rh if sensor_ok else None,
+            target=target, minutes=minutes, material=profile, auto_rh=auto,
+            material_name=PROFILES[profile or 0], running=running,
+            remaining=None if running is None else seconds if running else 0,
+            can_start=rx and sensor_ok and running is False and auto is False,
+        ))
+    return result
+
+
 def parse_state(obj):
-    """Keep only the demo data needed by HA. Never forward history or credentials."""
-    if not isinstance(obj, dict) or obj.get("demo") is not True:
-        raise PanelError("Expected a demo panel")
-    chambers = obj.get("chambers")
+    """Keep only the data needed by HA. Never forward history or credentials."""
+    if (not isinstance(obj, dict) or not isinstance(obj.get("version"), str)
+            or not isinstance(obj.get("chambers"), list) or len(obj["chambers"]) != 2):
+        raise PanelError("Invalid panel response")
+    if obj.get("demo") is False:
+        return _telemetry(obj)
+    if obj.get("demo") is not True:
+        raise PanelError("Unknown panel mode")
+    chambers = obj["chambers"]
     now = obj.get("now")
-    if (type(now) is not int or now < 0 or not isinstance(chambers, list)
-            or not isinstance(obj.get("version"), str)
+    if (type(now) is not int or now < 0
             or not re.fullmatch(r"0\.[23]\.\d+", obj["version"])):
         raise PanelError("Expected Space Pi Connect 0.2.x or 0.3.x")
     result = []
@@ -70,6 +128,10 @@ class Panel:
         self.host = local_host(host)
         self._key = key
         self.version = None
+        self.admin = False
+        self._clock = None
+        self._previous = None
+        self._revision = secrets.randbits(30)
 
     async def request(self, path, body=None):
         headers = {"X-Space-Key": self._key} if self._key else {}
@@ -98,13 +160,73 @@ class Panel:
                 or not isinstance(info.get("ap"), str)
                 or not re.fullmatch(r"SpacePi-[A-F0-9]{4}", info["ap"])):
             raise PanelError("Use the home network address")
+        self.admin = info.get("admin") is True
         return info["ap"]
 
     async def read(self):
-        raw = await self.request("state")
-        data = parse_state(raw)
+        try:
+            raw = await self.request("state")
+            data = parse_state(raw)
+        except PanelError:
+            self._previous = None
+            raise
+        if raw["demo"] is False:
+            # RX1 has no cycle ID. Invalidate open forms across reboots, setting
+            # changes and restarts, while keeping them open across sensor updates.
+            clock = (raw["board_ms"], raw["now"])
+            previous = self._previous
+            if previous and (self.version != raw["version"]
+                             or any(t < old for t, old in zip(clock, self._clock))):
+                previous = None
+            self._clock = clock
+            fields = ("target", "minutes", "material", "auto_rh", "running", "can_start", "rx1")
+            for side, c in enumerate(data):
+                old = previous and previous[side]
+                if (old and all(old[k] == c[k] for k in fields)
+                        and (c["remaining"] or 0) <= (old["remaining"] or 0)):
+                    c["revision"] = old["revision"]
+                else:
+                    self._revision = (self._revision + 1) & 0x7FFFFFFF
+                    c["revision"] = self._revision
+        self._previous = data if raw["demo"] is False else None
         self.version = raw["version"]
         return data
 
     async def command(self, payload):
-        return parse_state(await self.request("control", payload))
+        reply = await self.request("control", payload)
+        if not isinstance(reply, dict) or reply.get("demo") is not True:
+            raise PanelError("Unexpected control response")
+        return parse_state(reply)
+
+    async def drying(self, side, chamber, start, params):
+        """Check the controller snapshot, spend a permit once, then poll only."""
+        if self.version == "0.5.0-rx1" and not self.admin:
+            raise InvalidKey
+        if not chamber.get("rx1") or (start and not chamber["can_start"]):
+            raise Conflict
+        status = await self.request("rx1", {"op": "status"})
+        if (not isinstance(status, dict) or not _integer(status.get("rc"), 0, 0)
+                or not _integer(status.get("permit"), 1, 0x7FFFFFFF)
+                or not _integer(status.get("faults"), 0, 0)
+                or not isinstance(status.get("chambers"), list) or len(status["chambers"]) != 2):
+            raise PanelError("No current controller status")
+        snapshot = status["chambers"][side]
+        expected = dict(target=chamber["target"], minutes=chamber["minutes"],
+                        active=0 if start else chamber["target"])
+        if not isinstance(snapshot, dict) or any(
+                type(snapshot.get(k)) is not int or snapshot[k] != v for k, v in expected.items()):
+            raise Conflict
+        reply = await self.request("rx1", dict(op="job" if start else "stop", side=side,
+                                               permit=status["permit"], **params))
+        if (not isinstance(reply, dict) or type(reply.get("rc")) is not int
+                or reply["rc"] not in (0, 11)):
+            raise PanelError("No command acknowledgement")
+        for attempt in range(6):
+            if attempt:
+                await asyncio.sleep(0.55)
+            state = await self.read()
+            c = state[side]
+            if (c.get("rx1") and c["running"] is start
+                    and all(c[k] == v for k, v in params.items())):
+                return state
+        raise PanelError("No telemetry confirmation")

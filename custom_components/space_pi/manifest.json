@@ -1,7 +1,7 @@
 {
   "domain": "space_pi",
   "name": "Space Pi Connect",
-  "version": "0.3.1",
+  "version": "0.6.0",
   "after_dependencies": ["frontend"],
   "config_flow": true,
   "integration_type": "device",

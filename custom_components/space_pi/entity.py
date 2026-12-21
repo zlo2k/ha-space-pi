@@ -3,7 +3,7 @@
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .api import DOMAIN, SIDES
+from .api import DOMAIN, SIDES, device_name
 
 
 class ChamberEntity(CoordinatorEntity):
@@ -14,7 +14,8 @@ class ChamberEntity(CoordinatorEntity):
         self.side = side
         self.identity = coordinator.config_entry.unique_id
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, self.identity)}, name=f"{self.identity} Demo",
+            identifiers={(DOMAIN, self.identity)}, name=device_name(self.identity),
+            configuration_url=f"http://{coordinator.panel.host}/",
             model="Space Pi Connect · ESP32-C3", sw_version=coordinator.panel.version,
         )
         self._attr_unique_id = f"{self.identity}_{SIDES[side]}_{metric}"

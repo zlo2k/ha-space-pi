@@ -17,12 +17,17 @@ class Running(ChamberEntity, BinarySensorEntity):
 
     @property
     def is_on(self):
+        if self.chamber.get("demo") is False:
+            return self.chamber["running"]
         return self.chamber["remaining"] > 0
 
     @property
     def extra_state_attributes(self):
-        return dict(self.chamber, chamber=SIDES[self.side], space_pi_device=self.identity,
-                    demo=True, control=self.coordinator.control)
+        attrs = dict(self.chamber, chamber=SIDES[self.side], space_pi_device=self.identity,
+                     control=self.coordinator.can_control(self.chamber))
+        if attrs.pop("demo", True):
+            attrs["demo"] = True
+        return attrs
 
     async def async_start_demo(self, material, target, minutes, revision=None):
         await self.coordinator.action(self.side, "start", revision,
@@ -30,3 +35,10 @@ class Running(ChamberEntity, BinarySensorEntity):
 
     async def async_stop_demo(self, revision=None):
         await self.coordinator.action(self.side, "stop", revision)
+
+    async def async_start_drying(self, target, minutes, revision=None):
+        await self.coordinator.action(self.side, "start", revision, physical=True,
+                                      target=target, minutes=minutes)
+
+    async def async_stop_drying(self, revision=None):
+        await self.coordinator.action(self.side, "stop", revision, physical=True)

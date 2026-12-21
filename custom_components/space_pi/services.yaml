@@ -1,6 +1,41 @@
+start_drying:
+  name: Запустить сушку
+  description: Включает нагрев в выбранной камере с заданной температурой и длительностью.
+  target:
+    entity:
+      integration: space_pi
+      domain: binary_sensor
+  fields:
+    target:
+      name: Температура
+      required: true
+      selector:
+        number: {min: 45, max: 75, step: 1, unit_of_measurement: "°C"}
+    minutes:
+      name: Длительность
+      required: true
+      selector:
+        number: {min: 30, max: 2880, step: 30, unit_of_measurement: min, mode: box}
+    revision:
+      name: Версия состояния камеры
+      selector:
+        number: {min: 0, max: 4294967295, mode: box}
+stop_drying:
+  name: Остановить сушку
+  description: Завершает сушку в выбранной камере.
+  target:
+    entity:
+      integration: space_pi
+      domain: binary_sensor
+  fields:
+    revision:
+      name: Версия состояния камеры
+      selector:
+        number: {min: 0, max: 4294967295, mode: box}
+
 start_demo:
-  name: Запустить демоцикл
-  description: Запуск выбранной виртуальной камеры Space Pi.
+  name: Запустить симуляцию
+  description: Запускает симуляцию в выбранной камере без нагрева.
   target:
     entity:
       integration: space_pi
@@ -27,8 +62,8 @@ start_demo:
       selector:
         number: {min: 0, max: 4294967295, mode: box}
 stop_demo:
-  name: Остановить демоцикл
-  description: Остановка выбранной виртуальной камеры Space Pi.
+  name: Остановить симуляцию
+  description: Останавливает симуляцию в выбранной камере.
   target:
     entity:
       integration: space_pi
