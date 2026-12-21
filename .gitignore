@@ -1,0 +1,9 @@
+# Keep local firmware images, dumps and backups out of Git.
+*.bin
+*.hex
+*.elf
+dump*
+backup*
+
+.DS_Store
+__pycache__/

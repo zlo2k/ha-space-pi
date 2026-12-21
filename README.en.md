@@ -4,16 +4,14 @@
 
 See temperature, humidity and drying time for both chambers on one dashboard card. **Space Pi Connect** communicates with an ESP32-C3 over your local network. The card is included. No MQTT or cloud account is required. Monitoring is the default.
 
-This free, independent hobby project is for educational use. It is not affiliated with, endorsed by or supported by the dryer manufacturer. Third-party names identify compatible products. All trademarks belong to their respective owners.
-
 > [!WARNING]
+> **RX1 is an experiment for offline study.** On one appliance, only status queries and one stop on J14 after a manual start were verified. Do not use remote start or heating automations.
+>
 > **Danger of fatal electric shock · 220 V AC.** The dryer contains mains circuits. A mistake can cause electric shock, burns or fire. Do not open the dryer, alter its wiring or bypass its safeguards. Leave servicing to a qualified professional. Do not attempt hardware modifications without the necessary qualifications.
 >
 > Keep Home Assistant in monitoring mode while exploring. Do not enable controls or automations unless you understand how they affect the heater.
 >
 > **Starting a cycle on a connected dryer turns on its heater.** Remote start and safety cutoffs have not been tested on the physical dryer. Heating may continue if the connection drops. Stop does not disconnect mains power. Never leave a running dryer unattended.
-
-Use this software at your own risk. It is provided “as is”, without warranties to the extent permitted by law. Modifications may affect warranty service. Statutory rights and liabilities that cannot be waived remain in effect.
 
 [Install via HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=zlo2k&repository=ha-space-pi&category=integration) · [Download the release](https://github.com/zlo2k/ha-space-pi/releases/latest)
 
@@ -22,6 +20,8 @@ Use this software at your own risk. It is provided “as is”, without warranti
 ## Requirements
 
 Live readings require the [ESP32-C3 panel](https://github.com/zlo2k/space-pi-firmware/blob/main/README.en.md) and a compatible dryer controller. The integration cannot connect directly to the factory controller software. No device firmware, GD32 dumps or patches are included.
+
+With TX1 on the dryer controller, only readings are available regardless of the panel version. Control requires RX1 on both boards and permission in the integration. See the [patch comparison and test coverage](https://github.com/zlo2k/space-pi-patches/blob/main/README.en.md).
 
 | ESP32 version | Features |
 | --- | --- |
@@ -89,3 +89,15 @@ Readings and updates for all 12 entities were tested with a physical ESP32-C3 in
 ## Feedback
 
 [Report a bug or a concern about rights to material](https://github.com/zlo2k/ha-space-pi/issues). Include the version and filename. Keep device dumps, keys, passwords, home network details and personal documents out of public issues.
+
+## Disclaimer and legal information
+
+This is an independent project for education and research. Monitoring is the default. When RX1 control is enabled, Home Assistant commands can start real heating.
+
+- **Safety.** The dryer is a household heating appliance. The [European model](https://www.creality.com/uk/products/creality-spacepi-x4l) runs on **220–240 V AC**. Modifications can cause electric shock, burns or fire. You decide whether to modify your device and do so at your own risk.
+- **Warranty.** Faults caused by modifications [may be excluded from warranty coverage](https://www.consultant.ru/document/cons_doc_LAW_305/76ae101b731ecc22467fd9f1f14cb9e2b8799026/).
+- **Brand names.** The author is unaffiliated with Creality. The names Creality and Space Pi identify compatible products only.
+- **Software rights.** This repository contains no original or modified dryer firmware images, other proprietary Creality software, internal schematics or Creality logos. Work on a lawfully held copy for interoperability is subject to the [conditions of Article 1280 of the Russian Civil Code](https://www.consultant.ru/document/cons_doc_LAW_64629/3cbc9e0590122df6ade6baf1d39f9ee34411c24a/). The project grants no right to redistribute the manufacturer’s firmware.
+- **License.** The author’s code and documentation are available under the open [MIT License](LICENSE). See [Article 1286.1 of the Russian Civil Code](https://www.consultant.ru/document/cons_doc_LAW_64629/e0c0d28fc67b7998751c3a7f98f6be9dfb789911/) on open licenses. The software is provided AS IS, without warranties. Third-party components retain their own licenses.
+
+To the extent permitted by law, the author accepts no liability for equipment damage, data loss, fire or other harm resulting from using the code or following these instructions.
