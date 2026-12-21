@@ -4,6 +4,8 @@
 
 See temperature, humidity and drying time for both chambers on one dashboard card. **Space Pi Connect** communicates with an ESP32-C3 over your local network. The card is included. No MQTT or cloud account is required. Monitoring is the default.
 
+The owner reports that RX1 works on their dryer. **Comprehensive safety testing has not been performed.**
+
 > [!WARNING]
 > **RX1 is an experiment for offline study.** On one appliance, only status queries and one stop on J14 after a manual start were verified. Do not use remote start or heating automations.
 >
