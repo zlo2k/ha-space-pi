@@ -64,6 +64,12 @@ If you installed **Space Pi Card** separately, remove the old `/local/space-pi-c
 
 ## Entities and automations
 
+In **0.6.2**, the Diagnostics section on each physical device shows ESP32 uptime, GD32 uptime and the last ESP32 reset reason. The reason is unavailable on firmware without `reset_reason`. ESP32 diagnostics remain available when only GD32 telemetry is missing.
+
+Activity records a separate entry for each board at the time Home Assistant detects a restart. Detection requires two valid readings for the relevant board. Loading the integration or losing connectivity alone will not generate a restart entry. A `brownout` indicates detected undervoltage. A `power_on` code cannot explain why power was lost. The integration never resumes a drying cycle automatically.
+
+To update from 0.6.0, install the new integration version and restart Home Assistant. Keep your existing device and dashboard cards. On compatible firmware the ESP32 omits graph history from polling responses.
+
 Each chamber has six entities for temperature, humidity, target temperature, material, time remaining and running state. The integration polls every five seconds. Remaining time is zero when stopped. Readings become unavailable if the connection drops.
 
 | Action | Parameters |
@@ -86,7 +92,7 @@ right: binary_sensor.space_pi_cafe_right_running
 
 </details>
 
-Readings and updates for all 12 entities were tested with a physical ESP32-C3 in Home Assistant Core 2026.12.3. Start and stop were tested against a simulated controller.
+In Home Assistant Core 2026.12.3, the 12 chamber entities were tested with a physical ESP32-C3 on version 0.6.0. Tests for 0.6.2 used a simulated controller to verify all 15 entities, existing entity IDs, separate and simultaneous board restarts, connection loss and control commands.
 
 ## Feedback
 

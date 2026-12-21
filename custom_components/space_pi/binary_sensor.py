@@ -25,6 +25,7 @@ class Running(ChamberEntity, BinarySensorEntity):
     def extra_state_attributes(self):
         attrs = dict(self.chamber, chamber=SIDES[self.side], space_pi_device=self.identity,
                      control=self.coordinator.can_control(self.chamber))
+        attrs.pop("_diagnostics", None)
         if attrs.pop("demo", True):
             attrs["demo"] = True
         return attrs

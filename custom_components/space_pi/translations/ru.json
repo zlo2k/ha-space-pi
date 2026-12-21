@@ -70,6 +70,33 @@
       },
       "right_material": {
         "name": "Правая камера · материал"
+      },
+      "esp_uptime": {
+        "name": "Время работы ESP32"
+      },
+      "gd32_uptime": {
+        "name": "Время работы GD32"
+      },
+      "reset_reason": {
+        "name": "Причина сброса ESP32",
+        "state": {
+          "power_on": "Включение питания",
+          "external": "Внешний сброс",
+          "software": "Программный перезапуск",
+          "panic": "Авария программы",
+          "interrupt_watchdog": "Сторожевой таймер прерываний",
+          "task_watchdog": "Сторожевой таймер задач",
+          "watchdog": "Сторожевой таймер",
+          "deep_sleep": "Выход из глубокого сна",
+          "brownout": "Просадка напряжения",
+          "sdio": "SDIO",
+          "usb": "USB",
+          "jtag": "JTAG",
+          "efuse": "Ошибка eFuse",
+          "power_glitch": "Сбой питания",
+          "cpu_lockup": "Зависание процессора",
+          "unknown": "Причина не определена"
+        }
       }
     }
   }

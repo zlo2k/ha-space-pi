@@ -11,6 +11,9 @@ DOMAIN = "space_pi"
 SIDES = ("left", "right")
 MATERIALS = ("PLA", "PETG", "ABS", "TPU", "PA", "PC", "Свой")
 PROFILES = (None, "PLA", "ABS", "PETG", "PET", "PC", "ASA", "PA", "PA-CF", "TPU")
+RESET_REASONS = ("power_on", "external", "software", "panic", "interrupt_watchdog",
+                 "task_watchdog", "watchdog", "deep_sleep", "brownout", "sdio",
+                 "usb", "jtag", "efuse", "power_glitch", "cpu_lockup", "unknown")
 
 
 class PanelError(Exception):
@@ -45,7 +48,7 @@ def _integer(value, low, high):
     return type(value) is int and low <= value <= high
 
 
-def _telemetry(obj):
+def _telemetry(obj, allow_offline=False):
     """Decode only verified J26 formats. Keep invalid readings separate from zero."""
     version = obj["version"]
     rx = bool(re.fullmatch(r"0\.[56]\.\d+-rx1", version))
@@ -53,9 +56,19 @@ def _telemetry(obj):
     if (obj.get("source") != "j26-tx1" or obj.get("readOnly") is not monitor
             or not (rx or monitor) or (rx and obj.get("control") != "rx1")):
         raise PanelError("Unsupported Space Pi firmware")
+    if not _integer(obj.get("now"), 0, 0xFFFFFFFF):
+        raise PanelError("Invalid ESP clock")
+    # Only passive polling may accept a live ESP with a silent controller.
+    # Discard *all* chamber fields, even if stale data came with the reply.
+    if (allow_offline and obj.get("connected") is False
+            and obj.get("valid_ms") == 0 and obj.get("board_ms") is None
+            and all(isinstance(c, dict) and c.get("channel") == f"J{14+i}"
+                    for i, c in enumerate(obj["chambers"]))):
+        return [dict(demo=False, rx1=False, offline=True, running=None, remaining=None,
+                     material_name=None, target=None, temperature=None, humidity=None,
+                     can_start=False) for _ in SIDES]
     if (obj.get("connected") is not True or not _integer(obj.get("valid_ms"), 1, 5500)
             or not _integer(obj.get("faults"), 0, 65535)
-            or not _integer(obj.get("now"), 0, 0xFFFFFFFF)
             or not _integer(obj.get("board_ms"), 0, 0xFFFFFFFF)):
         raise PanelError("Waiting for fresh chamber data")
     result = []
@@ -88,13 +101,13 @@ def _telemetry(obj):
     return result
 
 
-def parse_state(obj):
+def parse_state(obj, *, allow_offline=False):
     """Keep only the data needed by HA. Never forward history or credentials."""
     if (not isinstance(obj, dict) or not isinstance(obj.get("version"), str)
             or not isinstance(obj.get("chambers"), list) or len(obj["chambers"]) != 2):
         raise PanelError("Invalid panel response")
     if obj.get("demo") is False:
-        return _telemetry(obj)
+        return _telemetry(obj, allow_offline)
     if obj.get("demo") is not True:
         raise PanelError("Unknown panel mode")
     chambers = obj["chambers"]
@@ -135,6 +148,8 @@ class Panel:
 
     async def request(self, path, body=None):
         headers = {"X-Space-Key": self._key} if self._key else {}
+        if path == "state" and body is None:
+            headers["X-SP-History"] = "0"  # Legacy firmware ignores this hint.
         if body is not None:
             headers["X-SP-Client"] = "panel"
         try:
@@ -163,19 +178,30 @@ class Panel:
         self.admin = info.get("admin") is True
         return info["ap"]
 
-    async def read(self):
+    async def read(self, *, allow_offline=False):
         try:
             raw = await self.request("state")
-            data = parse_state(raw)
+            data = parse_state(raw, allow_offline=allow_offline)
         except PanelError:
             self._previous = None
             raise
         if raw["demo"] is False:
+            reason, boot = raw.get("reset_reason"), raw.get("boot_id")
+            diag = data[0]["_diagnostics"] = {
+                "esp_uptime": raw["now"], "board_ms": raw.get("board_ms"),
+                "boot_id": boot if _integer(boot, 0, 0xFFFFFFFF) else None,
+                "reset_reason": reason if reason in RESET_REASONS else None,
+            }
+            if data[0].get("offline"):
+                self._previous = None
+                self.version = raw["version"]
+                return data
             # RX1 has no cycle ID. Invalidate open forms across reboots, setting
             # changes and restarts, while keeping them open across sensor updates.
             clock = (raw["board_ms"], raw["now"])
             previous = self._previous
             if previous and (self.version != raw["version"]
+                             or previous[0]["_diagnostics"]["boot_id"] != diag["boot_id"]
                              or any(t < old for t, old in zip(clock, self._clock))):
                 previous = None
             self._clock = clock

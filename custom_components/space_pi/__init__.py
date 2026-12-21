@@ -48,7 +48,7 @@ class SpacePiCoordinator(DataUpdateCoordinator):
     async def _async_update_data(self):
         async with self.lock:
             try:
-                return await self.panel.read()
+                return await self.panel.read(allow_offline=True)
             except InvalidKey as err:
                 raise ConfigEntryAuthFailed("Panel key required") from err
             except PanelError as err:

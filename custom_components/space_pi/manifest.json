@@ -1,8 +1,8 @@
 {
   "domain": "space_pi",
   "name": "Space Pi Connect",
-  "version": "0.6.0",
-  "after_dependencies": ["frontend"],
+  "version": "0.6.2",
+  "after_dependencies": ["frontend", "logbook"],
   "config_flow": true,
   "integration_type": "device",
   "iot_class": "local_polling",

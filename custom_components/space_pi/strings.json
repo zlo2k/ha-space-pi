@@ -70,6 +70,33 @@
       },
       "right_material": {
         "name": "Right material"
+      },
+      "esp_uptime": {
+        "name": "ESP32 uptime"
+      },
+      "gd32_uptime": {
+        "name": "GD32 uptime"
+      },
+      "reset_reason": {
+        "name": "ESP32 reset reason",
+        "state": {
+          "power_on": "Power on",
+          "external": "External reset",
+          "software": "Software restart",
+          "panic": "Program exception",
+          "interrupt_watchdog": "Interrupt watchdog",
+          "task_watchdog": "Task watchdog",
+          "watchdog": "Watchdog",
+          "deep_sleep": "Deep sleep wakeup",
+          "brownout": "Brownout",
+          "sdio": "SDIO",
+          "usb": "USB",
+          "jtag": "JTAG",
+          "efuse": "eFuse error",
+          "power_glitch": "Power glitch",
+          "cpu_lockup": "CPU lockup",
+          "unknown": "Undetermined"
+        }
       }
     }
   }
